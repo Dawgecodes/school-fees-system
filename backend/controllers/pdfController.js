@@ -306,5 +306,128 @@ const generateBalanceReport = async (req, res) => {
   }
 }
 };
+// Generate Payment Receipt
+const generateReceipt = async (req, res) => {
+  try {
+    const payment = await Payment.findById(req.params.paymentId)
+      .populate('student', 'name admissionNumber grade')
+      .populate('parent', 'name phone email');
 
-module.exports = { generatePaymentReport, generateBalanceReport };
+    if (!payment) return res.status(404).json({ message: 'Payment not found' });
+
+    const doc = new PDFDocument({ margin: 50, size: 'A5' });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=receipt-${payment._id}.pdf`);
+
+    doc.pipe(res);
+
+    // Header Background
+    doc.rect(0, 0, 420, 120)
+      .fillColor('#1a237e')
+      .fill();
+
+    // School Logo/Name
+    doc.fontSize(24)
+      .fillColor('white')
+      .text('🏫 SchoolPay', 50, 30, { align: 'center' });
+
+    doc.fontSize(12)
+      .fillColor('#90caf9')
+      .text('Official Fee Payment Receipt', 50, 65, { align: 'center' });
+
+    doc.fontSize(10)
+      .fillColor('white')
+      .text(`Receipt No: ${payment._id.toString().slice(-8).toUpperCase()}`, 50, 90, { align: 'center' });
+
+    doc.moveDown(4);
+
+    // Status Badge
+    const statusColor = payment.status === 'completed' ? '#4CAF50' : '#FF9800';
+    doc.rect(50, doc.y, 320, 30)
+      .fillColor(statusColor)
+      .fill();
+
+    doc.fontSize(12)
+      .fillColor('white')
+      .text(
+        payment.status === 'completed' ? '✅ PAYMENT CONFIRMED' : '⏳ PAYMENT PENDING',
+        50, doc.y - 22,
+        { align: 'center' }
+      );
+
+    doc.moveDown(2);
+
+    // Receipt Details
+    doc.fontSize(14)
+      .fillColor('#1a237e')
+      .text('Payment Details', 50, doc.y, { underline: true });
+
+    doc.moveDown(0.5);
+
+    const detailsY = doc.y;
+
+    // Draw details box
+    doc.rect(50, detailsY, 320, 180)
+      .strokeColor('#e0e0e0')
+      .lineWidth(1)
+      .stroke();
+
+    const addDetail = (label, value, y) => {
+      doc.fontSize(10)
+        .fillColor('#666')
+        .text(label, 60, y);
+      doc.fontSize(10)
+        .fillColor('#333')
+        .text(value, 200, y, { width: 160 });
+    };
+
+    addDetail('Student Name:', payment.student?.name || 'N/A', detailsY + 15);
+    addDetail('Admission No:', payment.student?.admissionNumber || 'N/A', detailsY + 35);
+    addDetail('Grade:', payment.student?.grade || 'N/A', detailsY + 55);
+    addDetail('Parent Name:', payment.parent?.name || 'N/A', detailsY + 75);
+    addDetail('Phone:', payment.parent?.phone || 'N/A', detailsY + 95);
+    addDetail('Term:', payment.term || 'N/A', detailsY + 115);
+    addDetail('Payment Date:', new Date(payment.createdAt).toDateString(), detailsY + 135);
+    addDetail('Payment Method:', 'M-Pesa', detailsY + 155);
+
+    doc.moveDown(12);
+
+    // Amount Box
+    doc.rect(50, doc.y, 320, 50)
+      .fillColor('#f0f4f8')
+      .fill();
+
+    doc.fontSize(12)
+      .fillColor('#666')
+      .text('Amount Paid', 60, doc.y - 40);
+
+    doc.fontSize(24)
+      .fillColor('#1a237e')
+      .text(`KES ${payment.amount?.toLocaleString()}`, 60, doc.y - 30, { align: 'right', width: 300 });
+
+    doc.moveDown(3);
+
+    // Divider
+    doc.moveTo(50, doc.y)
+      .lineTo(370, doc.y)
+      .strokeColor('#ddd')
+      .lineWidth(1)
+      .stroke();
+
+    doc.moveDown(0.5);
+
+    // Footer
+    doc.fontSize(9)
+      .fillColor('#666')
+      .text('This is an official payment receipt from SchoolPay.', 50, doc.y, { align: 'center' })
+      .text('For any queries, contact your school admin.', 50, doc.y + 12, { align: 'center' })
+      .text(`Generated on: ${new Date().toDateString()}`, 50, doc.y + 24, { align: 'center' });
+
+    doc.end();
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+module.exports = { generatePaymentReport, generateBalanceReport, generateReceipt };
