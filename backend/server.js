@@ -9,6 +9,7 @@ const feesRoutes = require('./routes/fees');
 const paymentRoutes = require('./routes/payment');
 const smsRoutes = require('./routes/sms');
 const pdfRoutes = require('./routes/pdf');
+const teacherRoutes = require('./routes/teacher');
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.use('/api/fees', feesRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/sms', smsRoutes);
 app.use('/api/pdf', pdfRoutes);
+app.use('/api/teachers', teacherRoutes);
 app.get('/', (req, res) => {
   res.send('School Fees Payment System API is running...');
 });
